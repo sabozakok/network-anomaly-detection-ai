@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Network Anomaly Detection Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; background:#f7f9fc; color:#1f2937; }
+    h1 { margin-bottom: 8px; }
+    .grid { display:grid; grid-template-columns: repeat(2, minmax(250px,1fr)); gap:14px; }
+    .card { background:#fff; border-radius:14px; padding:18px; box-shadow:0 2px 12px rgba(0,0,0,0.07); margin-bottom:18px; }
+    label { display:block; font-size:13px; margin-bottom:5px; font-weight:bold; }
+    input, select { width:100%; padding:10px; border-radius:10px; border:1px solid #d1d5db; box-sizing:border-box; }
+    button { background:#111827; color:#fff; border:none; padding:12px 18px; border-radius:12px; cursor:pointer; font-weight:bold; }
+    .result { font-size:18px; margin-top:10px; }
+    .small { color:#6b7280; font-size:13px; }
+    .badge { display:inline-block; padding:6px 10px; border-radius:999px; background:#eef2ff; }
+    pre { white-space:pre-wrap; word-wrap:break-word; background:#f3f4f6; padding:12px; border-radius:12px; }
+  </style>
+</head>
+<body>
+  <h1>Network Anomaly Detection (Cyber + AI)</h1>
+  <p class="small">Test suspicious traffic patterns using the trained machine learning model.</p>
+
+  <div class="card">
+    <strong>Model Metrics</strong><br>
+    <span class="badge">Accuracy: {{ metrics.get('accuracy', 'n/a') }}</span>
+    <span class="badge">ROC-AUC: {{ metrics.get('roc_auc', 'n/a') }}</span>
+  </div>
+
+  <form id="predictForm" class="card">
+    <div class="grid">
+      {% for key, value in sample.items() %}
+        <div>
+          <label>{{ key }}</label>
+          {% if key == 'protocol_type' %}
+          <select name="{{ key }}">
+            <option value="tcp" {% if value == 'tcp' %}selected{% endif %}>tcp</option>
+            <option value="udp" {% if value == 'udp' %}selected{% endif %}>udp</option>
+            <option value="icmp" {% if value == 'icmp' %}selected{% endif %}>icmp</option>
+          </select>
+          {% elif key == 'service' %}
+          <select name="{{ key }}">
+            {% for s in ['http','https','dns','ssh','smtp','ftp','rdp','snmp'] %}
+            <option value="{{ s }}" {% if value == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+          {% elif key == 'flag' %}
+          <select name="{{ key }}">
+            {% for s in ['SF','S0','REJ','RSTO','RSTR','SH'] %}
+            <option value="{{ s }}" {% if value == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+          {% else %}
+          <input type="number" step="any" name="{{ key }}" value="{{ value }}">
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <br>
+    <button type="submit">Analyze Traffic</button>
+  </form>
+
+  <div class="card">
+    <strong>Prediction Result</strong>
+    <div id="result" class="result">No prediction yet.</div>
+    <pre id="jsonOut"></pre>
+  </div>
+
+<script>
+document.getElementById('predictForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const formData = new FormData(e.target);
+  const payload = {};
+  for (const [k, v] of formData.entries()) {
+    if (["protocol_type","service","flag"].includes(k)) payload[k] = v;
+    else payload[k] = Number(v);
+  }
+
+  const res = await fetch('/predict', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  document.getElementById('result').innerHTML =
+    `<strong>${data.label}</strong> | Probability: ${data.anomaly_probability} | Risk: ${data.risk_level}`;
+  document.getElementById('jsonOut').textContent = JSON.stringify(data, null, 2);
+});
+</script>
+</body>
+</html>

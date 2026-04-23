@@ -1,0 +1,6 @@
+services:
+  network-anomaly-ai:
+    build: .
+    container_name: network_anomaly_ai
+    ports:
+      - "5001:5001"
